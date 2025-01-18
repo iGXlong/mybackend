@@ -3,6 +3,7 @@ package com.longlong.mybackend.controller;
 import com.longlong.mybackend.common.BaseResponse;
 import com.longlong.mybackend.common.ResultUtils;
 import com.longlong.mybackend.model.dto.user.UserAddRequest;
+import com.longlong.mybackend.common.DeleteRequest;
 import com.longlong.mybackend.model.entity.User;
 import com.longlong.mybackend.service.UserService;
 import org.springframework.beans.BeanUtils;
@@ -57,7 +58,21 @@ public class UserController {
         return ResultUtils.success(user.getId());
     }
 
-    // 删除用户
+    /**
+     * 删除用户
+     *
+     * @param deleteRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/delete")
+    public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
+        if (deleteRequest == null || deleteRequest.getId() <= 0) {
+            // 异常处理
+        }
+        boolean result = userService.removeById(deleteRequest.getId());
+        return ResultUtils.success(result);
+    }
 
     // 更新用户
 
