@@ -1,9 +1,11 @@
 package com.longlong.mybackend.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.longlong.mybackend.annotation.AuthCheck;
 import com.longlong.mybackend.common.BaseResponse;
 import com.longlong.mybackend.common.ErrorCode;
 import com.longlong.mybackend.common.ResultUtils;
+import com.longlong.mybackend.constant.UserConstant;
 import com.longlong.mybackend.exception.BusinessException;
 import com.longlong.mybackend.exception.ThrowUtils;
 import com.longlong.mybackend.model.dto.user.*;
@@ -113,7 +115,7 @@ public class UserController {
     // ============ 登录相关 end ============
 
 
-    // ============ 增删改查 start ============
+    // ============ 增删改查(仅管理员可用) start ============
 
     /**
      * 创建用户
@@ -123,6 +125,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/add")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Long> addUser(@RequestBody UserAddRequest userAddRequest, HttpServletRequest request) {
         if (userAddRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -150,6 +153,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/delete")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
         if (deleteRequest == null || deleteRequest.getId() <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -166,6 +170,7 @@ public class UserController {
      * @return
      */
     @PostMapping("/update")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest, HttpServletRequest request) {
         if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -178,13 +183,14 @@ public class UserController {
     }
 
     /**
-     * 根据id获取用户（仅管理员）
+     * 根据id获取用户
      *
      * @param id
      * @param request
      * @return
      */
     @GetMapping("/get")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<User> getUserById(long id, HttpServletRequest request) {
         if (id <= 0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -193,6 +199,27 @@ public class UserController {
         ThrowUtils.throwIf(user == null, ErrorCode.NOT_FOUND_ERROR);
         return ResultUtils.success(user);
     }
+
+    /**
+     * 分页获取用户列表
+     *
+     * @param userQueryRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/list/page")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Page<User>> listUserByPage(@RequestBody UserQueryRequest userQueryRequest, HttpServletRequest request) {
+        long current = userQueryRequest.getCurrent();
+        long size = userQueryRequest.getPageSize();
+        Page<User> userPage = userService.page(new Page<>(current, size), userService.getQueryWrapper(userQueryRequest));
+        return ResultUtils.success(userPage);
+    }
+
+
+    // ============ 增删改查(仅管理员可用) end ============
+
+    // ============ (无权限校验) start ============
 
     /**
      * 根据id获取用户包装类
@@ -207,21 +234,6 @@ public class UserController {
         User user = response.getData();
         UserVO userVO = userService.getUserVO(user);
         return ResultUtils.success(userVO);
-    }
-
-    /**
-     * 分页获取用户列表（仅管理员）
-     *
-     * @param userQueryRequest
-     * @param request
-     * @return
-     */
-    @PostMapping("/list/page")
-    public BaseResponse<Page<User>> listUserByPage(@RequestBody UserQueryRequest userQueryRequest, HttpServletRequest request) {
-        long current = userQueryRequest.getCurrent();
-        long size = userQueryRequest.getPageSize();
-        Page<User> userPage = userService.page(new Page<>(current, size), userService.getQueryWrapper(userQueryRequest));
-        return ResultUtils.success(userPage);
     }
 
     /**
@@ -248,8 +260,30 @@ public class UserController {
         return ResultUtils.success(userVOPage);
     }
 
-    // ============ 增删改查 end ============
+    /**
+     * 更新个人信息（根据当前登录用户id更新）
+     *
+     * @param userUpdateMyRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/update/my")
+    public BaseResponse<Boolean> updateMyUser(@RequestBody UserUpdateMyRequest userUpdateMyRequest, HttpServletRequest request) {
+        //1. 参数校验
+        if (userUpdateMyRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务逻辑
+        User user = new User();
+        BeanUtils.copyProperties(userUpdateMyRequest, user);
+        User loginUser = userService.getLoginUser(request);
+        user.setId(loginUser.getId());
+        boolean result = userService.updateById(user);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        //3. 返回结果
+        return ResultUtils.success(true);
+    }
 
-
+    // ============ (无权限校验) end ============
 
 }
