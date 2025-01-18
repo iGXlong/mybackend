@@ -4,6 +4,7 @@ import com.longlong.mybackend.common.BaseResponse;
 import com.longlong.mybackend.common.ResultUtils;
 import com.longlong.mybackend.model.dto.user.UserAddRequest;
 import com.longlong.mybackend.common.DeleteRequest;
+import com.longlong.mybackend.model.dto.user.UserUpdateRequest;
 import com.longlong.mybackend.model.entity.User;
 import com.longlong.mybackend.service.UserService;
 import org.springframework.beans.BeanUtils;
@@ -74,9 +75,29 @@ public class UserController {
         return ResultUtils.success(result);
     }
 
-    // 更新用户
+    /**
+     * 更新用户
+     *
+     * @param userUpdateRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/update")
+    public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest, HttpServletRequest request) {
+        if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
+            // 异常处理
+        }
+        User user = new User();
+        BeanUtils.copyProperties(userUpdateRequest, user);
+        boolean result = userService.updateById(user);
+        if(!result){
+            // 异常处理
+        }
+        return ResultUtils.success(result);
+    }
 
-    // 查询用户
+
+
 
 
 
