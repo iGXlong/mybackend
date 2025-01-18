@@ -2,14 +2,17 @@ package com.longlong.mybackend.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.longlong.mybackend.common.BaseResponse;
+import com.longlong.mybackend.common.ErrorCode;
 import com.longlong.mybackend.common.ResultUtils;
-import com.longlong.mybackend.model.dto.user.UserAddRequest;
+import com.longlong.mybackend.exception.BusinessException;
+import com.longlong.mybackend.exception.ThrowUtils;
+import com.longlong.mybackend.model.dto.user.*;
 import com.longlong.mybackend.common.DeleteRequest;
-import com.longlong.mybackend.model.dto.user.UserQueryRequest;
-import com.longlong.mybackend.model.dto.user.UserUpdateRequest;
 import com.longlong.mybackend.model.entity.User;
+import com.longlong.mybackend.model.vo.LoginUserVO;
 import com.longlong.mybackend.model.vo.UserVO;
 import com.longlong.mybackend.service.UserService;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +20,8 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
+
+import static com.longlong.mybackend.service.impl.UserServiceImpl.SALT;
 
 /**
  * 用户接口
@@ -31,6 +36,83 @@ public class UserController {
     @Resource
     private UserService userService;
 
+    // ============ 登录相关 start ============
+    /**
+     * 用户注册
+     */
+    @PostMapping("/register")
+    public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest, HttpServletRequest request) {
+        //1. 参数校验
+        if(userRegisterRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        String userAccount = userRegisterRequest.getUserAccount();
+        String userPassword = userRegisterRequest.getUserPassword();
+        String checkPassword = userRegisterRequest.getCheckPassword();
+        if(StringUtils.isAnyBlank(userAccount, userPassword, checkPassword)) {
+            return null;
+        }
+        //2. 业务处理
+        long res = userService.userRegister(userAccount, userPassword, checkPassword);
+        //3. 返回结果
+        return ResultUtils.success(res);
+    }
+
+    /**
+     * 用户登录
+     */
+    @PostMapping("/login")
+    public BaseResponse<LoginUserVO> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
+        //1. 参数校验
+        if (userLoginRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        String userAccount = userLoginRequest.getUserAccount();
+        String userPassword = userLoginRequest.getUserPassword();
+        if (StringUtils.isAnyBlank(userAccount, userPassword)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务处理
+        LoginUserVO loginUserVO = userService.userLogin(userAccount, userPassword, request);
+        //3. 返回结果
+        return ResultUtils.success(loginUserVO);
+    }
+
+    /**
+     * 用户注销
+     */
+    @PostMapping("/logout")
+    public BaseResponse<Boolean> userLogout(HttpServletRequest request) {
+        //1. 参数校验
+        if (request == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务处理
+        boolean result = userService.userLogout(request);
+        //3. 返回结果
+        return ResultUtils.success(result);
+    }
+
+    /**
+     * 获取当前登录用户
+     */
+    @GetMapping("/get/login")
+    public BaseResponse<LoginUserVO> getLoginUser(HttpServletRequest request) {
+        //1. 参数校验
+        if(request == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务处理
+        User user = userService.getLoginUser(request);
+        LoginUserVO loginUserVO = userService.getLoginUserVO(user);
+        //3. 返回结果
+        return ResultUtils.success(loginUserVO);
+    }
+
+
+    // ============ 登录相关 end ============
+
+
     // ============ 增删改查 start ============
 
     /**
@@ -43,19 +125,19 @@ public class UserController {
     @PostMapping("/add")
     public BaseResponse<Long> addUser(@RequestBody UserAddRequest userAddRequest, HttpServletRequest request) {
         if (userAddRequest == null) {
-            // 异常处理
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User user = new User();
         BeanUtils.copyProperties(userAddRequest, user);
 
         // 默认密码 12345678
         String defaultPassword = "12345678";
-        String encryptPassword = DigestUtils.md5DigestAsHex(("long" + defaultPassword).getBytes());
+        String encryptPassword = DigestUtils.md5DigestAsHex((SALT + defaultPassword).getBytes());
         user.setUserPassword(encryptPassword);
 
         boolean result = userService.save(user);
         if(!result){
-            // 异常处理
+            ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         }
         return ResultUtils.success(user.getId());
     }
@@ -70,7 +152,7 @@ public class UserController {
     @PostMapping("/delete")
     public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
         if (deleteRequest == null || deleteRequest.getId() <= 0) {
-            // 异常处理
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         boolean result = userService.removeById(deleteRequest.getId());
         return ResultUtils.success(result);
@@ -86,15 +168,13 @@ public class UserController {
     @PostMapping("/update")
     public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest, HttpServletRequest request) {
         if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
-            // 异常处理
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User user = new User();
         BeanUtils.copyProperties(userUpdateRequest, user);
         boolean result = userService.updateById(user);
-        if(!result){
-            // 异常处理
-        }
-        return ResultUtils.success(result);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        return ResultUtils.success(true);
     }
 
     /**
@@ -107,12 +187,10 @@ public class UserController {
     @GetMapping("/get")
     public BaseResponse<User> getUserById(long id, HttpServletRequest request) {
         if (id <= 0) {
-            // 异常处理
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User user = userService.getById(id);
-        if(user == null){
-            // 异常处理
-        }
+        ThrowUtils.throwIf(user == null, ErrorCode.NOT_FOUND_ERROR);
         return ResultUtils.success(user);
     }
 
@@ -147,7 +225,7 @@ public class UserController {
     }
 
     /**
-     * 分页获取用户包装类列表（仅管理员）
+     * 分页获取用户包装类列表
      *
      * @param userQueryRequest
      * @param request
@@ -156,14 +234,13 @@ public class UserController {
     @PostMapping("/list/page/vo")
     public BaseResponse<Page<UserVO>> listUserVOByPage(@RequestBody UserQueryRequest userQueryRequest, HttpServletRequest request) {
         if(userQueryRequest == null){
-            // 异常处理
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         long current = userQueryRequest.getCurrent();
         long size = userQueryRequest.getPageSize();
         // 限制爬虫
-        if (size > 20) {
-            // 异常处理
-        }
+        ThrowUtils.throwIf(size > 20, ErrorCode.PARAMS_ERROR);
+
         Page<User> userPage = userService.page(new Page<>(current, size), userService.getQueryWrapper(userQueryRequest));
         List<UserVO> userVO = userService.getUserVO(userPage.getRecords());
         Page<UserVO> userVOPage = new Page<>(current,size,userPage.getTotal());
