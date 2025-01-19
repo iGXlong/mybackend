@@ -29,7 +29,6 @@ public class LogInterceptor {
      */
     @Around("execution(* com.longlong.mybackend.controller.*.*(..))")
     public Object doInterceptor(ProceedingJoinPoint point) throws Throwable {
-        System.out.println("请求响应日志拦截开始");
         // 计时
         StopWatch stopWatch = new StopWatch();
         stopWatch.start();
@@ -46,7 +45,6 @@ public class LogInterceptor {
         log.info("request start，id: {}, path: {}, ip: {}, params: {}", requestId, url,
                 httpServletRequest.getRemoteHost(), reqParam);
         // 执行原方法
-        System.out.println("请求响应日志放行");
         Object result = point.proceed();
         // 输出响应日志
         stopWatch.stop();
