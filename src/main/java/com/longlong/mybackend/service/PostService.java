@@ -10,4 +10,11 @@ import com.longlong.mybackend.model.entity.Post;
 */
 public interface PostService extends IService<Post> {
 
+    /**
+     * 校验帖子
+     *
+     * @param post 帖子
+     * @param add  true : 创建帖子时校验 false : 更新帖子时校验
+     */
+    void validPost(Post post, boolean add);
 }

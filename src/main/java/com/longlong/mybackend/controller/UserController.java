@@ -139,9 +139,7 @@ public class UserController {
         user.setUserPassword(encryptPassword);
 
         boolean result = userService.save(user);
-        if(!result){
-            ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
-        }
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(user.getId());
     }
 
