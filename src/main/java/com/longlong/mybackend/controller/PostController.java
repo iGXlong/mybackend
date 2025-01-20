@@ -2,6 +2,7 @@ package com.longlong.mybackend.controller;
 
 import cn.hutool.json.JSONUtil;
 import com.longlong.mybackend.common.BaseResponse;
+import com.longlong.mybackend.common.DeleteRequest;
 import com.longlong.mybackend.common.ErrorCode;
 import com.longlong.mybackend.common.ResultUtils;
 import com.longlong.mybackend.exception.BusinessException;
@@ -69,6 +70,34 @@ public class PostController {
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         //3. 返回结果
         return ResultUtils.success(post.getId());
+    }
+
+    /**
+     * 删除帖子
+     *
+     * @param deleteRequest 参数信息
+     * @param request 请求
+     * @return 帖子 id
+     */
+    @PostMapping("/delete")
+    public BaseResponse<Boolean> deletePost(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
+        //1. 参数校验
+        if (deleteRequest == null || deleteRequest.getId() <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务处理
+        // 检查登录状态
+        User loginUser = userService.getLoginUser(request);
+        ThrowUtils.throwIf(loginUser == null,ErrorCode.NOT_LOGIN_ERROR);
+        // 检查帖子是否存在
+        Post post = postService.getById(deleteRequest.getId());
+        ThrowUtils.throwIf(post == null, ErrorCode.PARAMS_ERROR, "帖子不存在");
+        // 检查是否为 管理员 或 帖子作者
+        ThrowUtils.throwIf(!loginUser.getId().equals(post.getUserId()) && !"admin".equals(loginUser.getUserRole()), ErrorCode.NO_AUTH_ERROR);
+        // 删除帖子
+        boolean result = postService.removeById(deleteRequest.getId());
+        //3. 返回结果
+        return ResultUtils.success(result);
     }
 
 }
