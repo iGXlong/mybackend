@@ -8,6 +8,7 @@ import lombok.Data;
 
 /**
  * 用户
+ *
  * @author longlong
  */
 @TableName(value ="user")
