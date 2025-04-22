@@ -6,7 +6,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 创建请求
+ * 创建帖子请求
  *
  * @author longlong
  */

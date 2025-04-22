@@ -9,9 +9,11 @@ import com.longlong.mybackend.common.ResultUtils;
 import com.longlong.mybackend.exception.BusinessException;
 import com.longlong.mybackend.exception.ThrowUtils;
 import com.longlong.mybackend.model.dto.post.PostAddRequest;
+import com.longlong.mybackend.model.dto.post.PostEditRequest;
 import com.longlong.mybackend.model.dto.post.PostUpdateRequest;
 import com.longlong.mybackend.model.entity.Post;
 import com.longlong.mybackend.model.entity.User;
+import com.longlong.mybackend.model.enums.UserRoleEnum;
 import com.longlong.mybackend.service.PostService;
 import com.longlong.mybackend.service.UserService;
 import org.springframework.beans.BeanUtils;
@@ -142,6 +144,41 @@ public class PostController {
         ThrowUtils.throwIf(!loginUser.getId().equals(post.getUserId()) && !"admin".equals(loginUser.getUserRole()), ErrorCode.NO_AUTH_ERROR);
         // 删除帖子
         boolean result = postService.removeById(deleteRequest.getId());
+        //3. 返回结果
+        return ResultUtils.success(result);
+    }
+
+    /**
+     * 编辑帖子
+     * 仅 管理员 和 帖子作者 可用
+     */
+    @PostMapping("/edit")
+    public BaseResponse<Boolean> editPost(@RequestBody PostEditRequest postEditRequest, HttpServletRequest request) {
+        //1. 参数校验
+        if (postEditRequest == null || postEditRequest.getId() <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务处理
+        // 检查登录状态
+        User loginUser = userService.getLoginUser(request);
+        ThrowUtils.throwIf(loginUser == null,ErrorCode.NOT_LOGIN_ERROR);
+        // 判断是否为帖子作者 或 管理员
+        Post oldPost = postService.getById(postEditRequest.getId());
+        if(!oldPost.getUserId().equals(loginUser.getId()) && !UserRoleEnum.ADMIN.getValue().equals(loginUser.getUserRole())){
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+        // 获取参数内容
+        Post post = new Post();
+        BeanUtils.copyProperties(postEditRequest, post);
+        // 参数格式转换
+        List<String> tags = postEditRequest.getTags();
+        if(tags != null){
+            post.setTags(JSONUtil.toJsonStr(tags));
+        }
+        // 校验帖子
+        postService.validPost(post,false);
+        // 更新帖子
+        boolean result = postService.updateById(post);
         //3. 返回结果
         return ResultUtils.success(result);
     }
