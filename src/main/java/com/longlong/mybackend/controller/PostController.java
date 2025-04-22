@@ -1,6 +1,7 @@
 package com.longlong.mybackend.controller;
 
 import cn.hutool.json.JSONUtil;
+import com.longlong.mybackend.annotation.AuthCheck;
 import com.longlong.mybackend.common.BaseResponse;
 import com.longlong.mybackend.common.DeleteRequest;
 import com.longlong.mybackend.common.ErrorCode;
@@ -8,6 +9,7 @@ import com.longlong.mybackend.common.ResultUtils;
 import com.longlong.mybackend.exception.BusinessException;
 import com.longlong.mybackend.exception.ThrowUtils;
 import com.longlong.mybackend.model.dto.post.PostAddRequest;
+import com.longlong.mybackend.model.dto.post.PostUpdateRequest;
 import com.longlong.mybackend.model.entity.Post;
 import com.longlong.mybackend.model.entity.User;
 import com.longlong.mybackend.service.PostService;
@@ -36,6 +38,48 @@ public class PostController {
 
     @Resource
     private UserService userService;
+
+
+    //============== 仅管理员 start ====================
+
+
+    /**
+     * 更新帖子
+     *
+     * @param postUpdateRequest 参数信息
+     * @param request 请求
+     * @return 是否更新成功
+     */
+    @PostMapping("/update")
+    @AuthCheck(mustRole = "admin")
+    public BaseResponse<Boolean> updatePost(@RequestBody PostUpdateRequest postUpdateRequest, HttpServletRequest request) {
+        //1. 参数校验
+        if (postUpdateRequest == null || postUpdateRequest.getId() <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        //2. 业务处理
+        // 判断帖子是否存在
+        Post oldPost = postService.getById(postUpdateRequest.getId());
+        ThrowUtils.throwIf(oldPost == null, ErrorCode.PARAMS_ERROR, "帖子不存在");
+        Post post = new Post();
+        BeanUtils.copyProperties(postUpdateRequest, post);
+        // 参数格式转换
+        List<String> tags = postUpdateRequest.getTags();
+        if(tags != null){
+            post.setTags(JSONUtil.toJsonStr(tags));
+        }
+        // 校验帖子
+        postService.validPost(post,false);
+        // 更新帖子
+        boolean result = postService.updateById(post);
+        //3. 返回结果
+        return ResultUtils.success(result);
+    }
+
+    //============== 仅管理员 end ====================
+
+    //============== 所有用户 start ====================
+
 
     /**
      * 创建帖子
@@ -72,12 +116,14 @@ public class PostController {
         return ResultUtils.success(post.getId());
     }
 
+
     /**
      * 删除帖子
+     * 仅 管理员 和 帖子作者 可用
      *
      * @param deleteRequest 参数信息
      * @param request 请求
-     * @return 帖子 id
+     * @return 是否删除成功
      */
     @PostMapping("/delete")
     public BaseResponse<Boolean> deletePost(@RequestBody DeleteRequest deleteRequest, HttpServletRequest request) {
@@ -99,5 +145,11 @@ public class PostController {
         //3. 返回结果
         return ResultUtils.success(result);
     }
+
+
+    //============== 所有用户 end ====================
+
+
+
 
 }
