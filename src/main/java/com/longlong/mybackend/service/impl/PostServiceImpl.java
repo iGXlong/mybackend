@@ -8,8 +8,10 @@ import com.longlong.mybackend.common.ErrorCode;
 import com.longlong.mybackend.constant.CommonConstant;
 import com.longlong.mybackend.exception.BusinessException;
 import com.longlong.mybackend.exception.ThrowUtils;
+import com.longlong.mybackend.mapper.PostThumbMapper;
 import com.longlong.mybackend.model.dto.post.PostQueryRequest;
 import com.longlong.mybackend.model.entity.Post;
+import com.longlong.mybackend.model.entity.PostThumb;
 import com.longlong.mybackend.model.entity.User;
 import com.longlong.mybackend.model.vo.PostVO;
 import com.longlong.mybackend.model.vo.UserVO;
@@ -38,6 +40,9 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
     @Resource
     private UserService userService;
 
+    @Resource
+    private PostThumbMapper postThumbMapper;
+
     @Override
     public void validPost(Post post, boolean add) {
         if(post == null) {
@@ -62,6 +67,7 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
     public PostVO getPostVO(Post post, HttpServletRequest request) {
         // 将post 转 postVO
         PostVO postVO = PostVO.objToVo(post);
+        long postId = post.getId();
         // 补充 帖子作者信息
         Long userId = post.getUserId();
         User user = userService.getById(userId);
@@ -70,7 +76,12 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
         // 补充 已登录用户的点赞状态和收藏状态
         User loginUser = userService.getLoginUserPermitNull(request);
         if (loginUser != null) {
-            // todo 查点赞表判断登录用户是否点赞
+            // 查点赞表判断登录用户是否点赞
+            QueryWrapper<PostThumb> postThumbQueryWrapper = new QueryWrapper<>();
+            postThumbQueryWrapper.in("postId", postId);
+            postThumbQueryWrapper.eq("userId", loginUser.getId());
+            PostThumb postThumb = postThumbMapper.selectOne(postThumbQueryWrapper);
+            postVO.setHasThumb(postThumb != null);
             // todo 查收藏表判断登录用户是否收藏
         }
         return postVO;
@@ -132,7 +143,12 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
         if (loginUser != null) {
             Set<Long> postIdSet = postList.stream().map(Post::getId).collect(Collectors.toSet());
             loginUser = userService.getLoginUser(request);
-            // todo 获取点赞
+            // 获取点赞
+            QueryWrapper<PostThumb> postThumbQueryWrapper = new QueryWrapper<>();
+            postThumbQueryWrapper.in("postId", postIdSet);
+            postThumbQueryWrapper.eq("userId", loginUser.getId());
+            List<PostThumb> postPostThumbList = postThumbMapper.selectList(postThumbQueryWrapper);
+            postPostThumbList.forEach(postPostThumb -> postIdHasThumbMap.put(postPostThumb.getPostId(), true));
             // todo 获取收藏
         }
         // 填充信息
