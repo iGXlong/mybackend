@@ -5,16 +5,16 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.longlong.mybackend.model.entity.User;
 
 /**
-* @author longlong
-* @description 针对表【post_thumb(帖子点赞)】的数据库操作Service
-* @createDate 2025-04-23 09:36:47
-*/
+ * @author longlong
+ * @description 针对表【post_thumb(帖子点赞)】的数据库操作Service
+ * @createDate 2025-04-23 09:36:47
+ */
 public interface PostThumbService extends IService<PostThumb> {
 
     /**
      * 点赞
      *
-     * @param postId 帖子id
+     * @param postId    帖子id
      * @param loginUser 登录用户
      * @return -1 0 1 表示 取消点赞、点赞失败、点赞成功
      */
@@ -29,5 +29,14 @@ public interface PostThumbService extends IService<PostThumb> {
      * @return -1 0 1 表示 取消点赞、点赞失败、点赞成功
      */
     int doPostThumbInner(long userId, long postId);
+
+    /**
+     * 是否 已点赞
+     *
+     * @param postId 帖子id
+     * @param userId 用户id
+     * @return true/false
+     */
+    Boolean hasThumb(long postId, long userId);
 
 }

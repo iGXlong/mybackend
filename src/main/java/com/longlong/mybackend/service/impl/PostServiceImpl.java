@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.longlong.mybackend.common.ErrorCode;
 import com.longlong.mybackend.constant.CommonConstant;
+import com.longlong.mybackend.constant.ThumbConstant;
 import com.longlong.mybackend.exception.BusinessException;
 import com.longlong.mybackend.exception.ThrowUtils;
 import com.longlong.mybackend.mapper.PostThumbMapper;
@@ -17,10 +18,13 @@ import com.longlong.mybackend.model.vo.PostVO;
 import com.longlong.mybackend.model.vo.UserVO;
 import com.longlong.mybackend.service.PostService;
 import com.longlong.mybackend.mapper.PostMapper;
+import com.longlong.mybackend.service.PostThumbService;
 import com.longlong.mybackend.service.UserService;
 import com.longlong.mybackend.utils.SqlUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -41,7 +45,14 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
     private UserService userService;
 
     @Resource
+    @Lazy
+    private PostThumbService postThumbService;
+
+    @Resource
     private PostThumbMapper postThumbMapper;
+
+    @Resource
+    private RedisTemplate<String, Object> redisTemplate;
 
     @Override
     public void validPost(Post post, boolean add) {
@@ -76,12 +87,8 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
         // 补充 已登录用户的点赞状态和收藏状态
         User loginUser = userService.getLoginUserPermitNull(request);
         if (loginUser != null) {
-            // 查点赞表判断登录用户是否点赞
-            QueryWrapper<PostThumb> postThumbQueryWrapper = new QueryWrapper<>();
-            postThumbQueryWrapper.in("postId", postId);
-            postThumbQueryWrapper.eq("userId", loginUser.getId());
-            PostThumb postThumb = postThumbMapper.selectOne(postThumbQueryWrapper);
-            postVO.setHasThumb(postThumb != null);
+            // 查 redis 判断登录用户是否点赞
+            postVO.setHasThumb(postThumbService.hasThumb(postId,loginUser.getId()));
             // todo 查收藏表判断登录用户是否收藏
         }
         return postVO;
@@ -141,14 +148,15 @@ public class PostServiceImpl extends ServiceImpl<PostMapper, Post>
         Map<Long, Boolean> postIdHasFavourMap = new HashMap<>();
         User loginUser = userService.getLoginUserPermitNull(request);
         if (loginUser != null) {
-            Set<Long> postIdSet = postList.stream().map(Post::getId).collect(Collectors.toSet());
+            List<Object> postIdList = postList.stream().map(post -> post.getId().toString()).collect(Collectors.toList());
             loginUser = userService.getLoginUser(request);
-            // 获取点赞
-            QueryWrapper<PostThumb> postThumbQueryWrapper = new QueryWrapper<>();
-            postThumbQueryWrapper.in("postId", postIdSet);
-            postThumbQueryWrapper.eq("userId", loginUser.getId());
-            List<PostThumb> postPostThumbList = postThumbMapper.selectList(postThumbQueryWrapper);
-            postPostThumbList.forEach(postPostThumb -> postIdHasThumbMap.put(postPostThumb.getPostId(), true));
+            // 查 redis 获取点赞
+            long userid = loginUser.getId();
+            // 查询 redis 中 以 ThumbConstant.USER_THUMB_KEY_PREFIX + userid 为 key 的值 并将结果存入 postIdList
+            List<Object> thumbList = redisTemplate.opsForHash().multiGet(ThumbConstant.USER_THUMB_KEY_PREFIX + userid, postIdList);
+            for (int i = 0; i < postIdList.size(); i++) {
+                postIdHasThumbMap.put(Long.valueOf((String) postIdList.get(i)), thumbList.get(i) != null);
+            }
             // todo 获取收藏
         }
         // 填充信息
