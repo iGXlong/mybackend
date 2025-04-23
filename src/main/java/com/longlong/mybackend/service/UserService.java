@@ -58,9 +58,17 @@ public interface UserService extends IService<User> {
      * 获取当前登录用户
      *
      * @param request 用于获取登录状态
-     * @return
+     * @return user
      */
     User getLoginUser(HttpServletRequest request);
+
+    /**
+     * 获取当前登录用户（允许未登录）
+     *
+     * @param request 用于获取登录状态
+     * @return  user
+     */
+    User getLoginUserPermitNull(HttpServletRequest request);
 
     // =========== 登录相关 end =================
 
