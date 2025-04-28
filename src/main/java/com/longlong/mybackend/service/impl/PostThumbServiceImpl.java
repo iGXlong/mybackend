@@ -46,7 +46,9 @@ public class PostThumbServiceImpl extends ServiceImpl<PostThumbMapper, PostThumb
         // 每个用户串行点赞
         // 锁必须要包裹住事务方法
         synchronized (String.valueOf(userId).intern()) {
-            return this.doPostThumbInner(userId, postId);
+            // 获取当前类的代理对象
+            PostThumbService postThumbService = (PostThumbService) AopContext.currentProxy();
+            return postThumbService.doPostThumbInner(userId, postId);
         }
     }
 
